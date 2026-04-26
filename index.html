@@ -1,0 +1,233 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0">
+<title>PARXA BD — Check-In</title>
+<style>
+  * { box-sizing: border-box; margin: 0; padding: 0; -webkit-tap-highlight-color: transparent; }
+  body { font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif; background: #f5f5f0; color: #1a1a1a; }
+
+  .header { background: #1a1a1a; color: #fff; padding: 16px 16px 14px; position: sticky; top: 0; z-index: 10; }
+  .header-top { display: flex; justify-content: space-between; align-items: baseline; }
+  .title { font-size: 18px; font-weight: 600; letter-spacing: -0.3px; }
+  .subtitle { font-size: 12px; color: #999; margin-top: 2px; }
+
+  .stats { display: flex; gap: 8px; margin-top: 12px; }
+  .stat { flex: 1; background: #2a2a2a; border-radius: 10px; padding: 8px 10px; text-align: center; }
+  .stat-num { font-size: 22px; font-weight: 600; }
+  .stat-num.total { color: #fff; }
+  .stat-num.green { color: #7dcf5a; }
+  .stat-num.amber { color: #f0a030; }
+  .stat-lbl { font-size: 10px; color: #777; margin-top: 1px; text-transform: uppercase; letter-spacing: 0.04em; }
+
+  .controls { background: #1a1a1a; padding: 0 16px 14px; position: sticky; top: 108px; z-index: 9; }
+  .search-wrap { position: relative; margin-bottom: 8px; }
+  .search-icon { position: absolute; left: 11px; top: 50%; transform: translateY(-50%); color: #666; font-size: 14px; pointer-events: none; }
+  input[type=search] { width: 100%; background: #2a2a2a; border: 1px solid #333; border-radius: 10px; padding: 9px 12px 9px 34px; font-size: 15px; color: #fff; outline: none; -webkit-appearance: none; }
+  input[type=search]::placeholder { color: #555; }
+  input[type=search]:focus { border-color: #555; }
+
+  .tabs { display: flex; gap: 6px; }
+  .tab { flex: 1; padding: 8px 4px; font-size: 13px; border: 1px solid #333; border-radius: 8px; background: transparent; color: #777; cursor: pointer; transition: all 0.15s; }
+  .tab.active { background: #7dcf5a; border-color: #7dcf5a; color: #1a1a1a; font-weight: 600; }
+
+  .list { padding: 0 12px 32px; }
+  .group-header { font-size: 10px; font-weight: 600; color: #888; letter-spacing: 0.08em; text-transform: uppercase; padding: 16px 4px 6px; }
+
+  .guest { display: flex; align-items: center; gap: 12px; background: #fff; border-radius: 11px; padding: 12px 14px; margin-bottom: 6px; cursor: pointer; border: 1.5px solid transparent; transition: all 0.12s; user-select: none; }
+  .guest:active { transform: scale(0.985); }
+  .guest.arrived { background: #eef9e8; border-color: #b5e5a0; }
+  .guest-info { flex: 1; min-width: 0; }
+  .guest-name { font-size: 15px; font-weight: 500; color: #1a1a1a; }
+  .guest.arrived .guest-name { color: #2a6e12; }
+  .guest-tag { font-size: 12px; color: #aaa; margin-top: 1px; }
+  .guest.arrived .guest-tag { color: #5ba030; }
+  .badge { display: inline-block; font-size: 10px; padding: 2px 6px; border-radius: 5px; background: #fff3dd; color: #a06010; margin-left: 6px; font-weight: 500; vertical-align: middle; }
+
+  .check { width: 30px; height: 30px; border-radius: 50%; border: 2px solid #ddd; display: flex; align-items: center; justify-content: center; flex-shrink: 0; transition: all 0.15s; }
+  .guest.arrived .check { background: #4caf28; border-color: #4caf28; }
+  .check svg { display: none; }
+  .guest.arrived .check svg { display: block; }
+
+  .num { font-size: 13px; color: #ccc; font-weight: 500; min-width: 22px; flex-shrink: 0; }
+  .guest.arrived .num { color: #7dcf5a; }
+
+  .empty { text-align: center; padding: 40px 16px; color: #888; font-size: 15px; }
+  .arrived-time { font-size: 11px; color: #5ba030; }
+
+  .reset-btn { background: #333; color: #ccc; border: none; border-radius: 8px; padding: 6px 12px; font-size: 12px; cursor: pointer; margin-top: 4px; }
+  .reset-btn:hover { background: #444; }
+</style>
+</head>
+<body>
+
+<div class="header">
+  <div class="header-top">
+    <div>
+      <div class="title">PARXA BD 🎂</div>
+      <div class="subtitle">Tap a name to mark as arrived</div>
+    </div>
+    <button class="reset-btn" onclick="resetAll()">Reset all</button>
+  </div>
+  <div class="stats">
+    <div class="stat"><div class="stat-num total" id="s-total">0</div><div class="stat-lbl">Total</div></div>
+    <div class="stat"><div class="stat-num green" id="s-arrived">0</div><div class="stat-lbl">Arrived</div></div>
+    <div class="stat"><div class="stat-num amber" id="s-pending">0</div><div class="stat-lbl">Pending</div></div>
+  </div>
+</div>
+
+<div class="controls">
+  <div class="search-wrap">
+    <span class="search-icon">🔍</span>
+    <input type="search" id="search" placeholder="Search guest name..." oninput="render()" autocomplete="off" />
+  </div>
+  <div class="tabs">
+    <button class="tab active" onclick="setTab('all')" id="t-all">All</button>
+    <button class="tab" onclick="setTab('pending')" id="t-pending">Pending</button>
+    <button class="tab" onclick="setTab('arrived')" id="t-arrived">Arrived</button>
+  </div>
+</div>
+
+<div class="list" id="list"></div>
+
+<script>
+const groups = [
+  { label: "Friends & Family", guests: [
+    {id:"1",n:"Parsa"},{id:"2",n:"Laeya"},{id:"3",n:"Melika"},{id:"4",n:"Nima"},{id:"5",n:"Saba"},
+    {id:"6",n:"Kenan"},{id:"7",n:"Amar"},{id:"8",n:"Hosna"},{id:"9",n:"Saman"},{id:"10",n:"Bita"},
+    {id:"11",n:"Amg"},{id:"12",n:"Baba"},{id:"13",n:"Shohreh"},
+    {id:"14",n:"Maddie",tag:"Hosna +1"},
+    {id:"15",n:"Michael"},{id:"16",n:"Victoria"},{id:"17",n:"Adonis"},
+    {id:"18",n:"Shahab"},{id:"19",n:"Shahab's Wife"},
+    {id:"yaz",n:"Yaz",unc:true}
+  ]},
+  { label: "Carhub", guests: [
+    {id:"20",n:"Emma"},{id:"21",n:"Elnaz"},{id:"22",n:"Pax"},
+    {id:"23",n:"Jaime"},{id:"24",n:"Jaime's Wife"},
+    {id:"25",n:"Emmanuel"},{id:"26",n:"James"},
+    {id:"27",n:"Farnoush",tag:"Sara group"},{id:"28",n:"Yasi",tag:"Sara group"},
+    {id:"29",n:"Rafeh"},
+    {id:"30",n:"Kiyana",tag:"Pax group"},
+    {id:"31",n:"Kiyana G",tag:"Pax group"},{id:"32",n:"Behrad",tag:"Pax group"}
+  ]},
+  { label: "Honda", guests: [
+    {id:"33",n:"Marco"},{id:"34",n:"Marco's +1"},
+    {id:"kog",n:"Kogulen"},{id:"ram",n:"Ramitha"}
+  ]},
+  { label: "The Industry", guests: [
+    {id:"35",n:"Ab2"},{id:"36",n:"Ab2's GF"},{id:"37",n:"Eber"},
+    {id:"38",n:"Alexis",tag:"Eber +1"},{id:"39",n:"Diego"},
+    {id:"40",n:"Franklin"},{id:"41",n:"Bash"},
+    {id:"ash",n:"Ashley"},{id:"manu",n:"Manu"},{id:"alex",n:"Alex"},
+    {id:"noah",n:"Noah",tag:"Diego +1",unc:true},
+    {id:"wess",n:"Wess",unc:true}
+  ]},
+  { label: "PFS", guests: [
+    {id:"42",n:"Barbod"},{id:"43",n:"Helia"},{id:"44",n:"Baran",tag:"Barbod group"},
+    {id:"45",n:"Hooman"},{id:"46",n:"Farshid"},{id:"47",n:"Hamed"},
+    {id:"48",n:"Natalia",tag:"Hamed +1"},{id:"49",n:"Nima"},{id:"50",n:"Tina"},
+    {id:"51",n:"Fatimeh"},{id:"52",n:"Arta"},{id:"53",n:"Ali Ghazi"},
+    {id:"54",n:"Sona",tag:"Tina +1"},{id:"55",n:"Farid",tag:"Tina +1"},{id:"56",n:"Catherine"},
+    {id:"melina",n:"Melina",unc:true},{id:"sarina_m",n:"Sarina",tag:"Melina +1",unc:true}
+  ]},
+  { label: "Others", guests: [
+    {id:"57",n:"Arad"},{id:"58",n:"Sarina K",tag:"Arad +1"},
+    {id:"59",n:"Jared"},{id:"60",n:"Grace",tag:"Jared +1"},
+    {id:"61",n:"Jorge"},{id:"62",n:"Samuel",tag:"Jorge +1"},{id:"63",n:"Kaden",tag:"Jorge +2"},
+    {id:"64",n:"Valentine"},{id:"65",n:"Denae"},{id:"66",n:"Isabella",tag:"Denae +1"},
+    {id:"samyar",n:"Samyar",unc:true},{id:"parsaj",n:"Parsa J",unc:true},
+    {id:"hamed2",n:"Hamed (2)",unc:true},{id:"taimaz",n:"Taimaz",unc:true},
+    {id:"kiyan",n:"Kiyan",unc:true},{id:"seymar",n:"Seymar",unc:true}
+  ]}
+];
+
+const arrived = new Set();
+const arrivalTimes = {};
+let tab = 'all';
+
+function allGuests() { return groups.flatMap(g => g.guests); }
+
+function updateStats() {
+  const total = allGuests().length;
+  document.getElementById('s-total').textContent = total;
+  document.getElementById('s-arrived').textContent = arrived.size;
+  document.getElementById('s-pending').textContent = total - arrived.size;
+}
+
+function setTab(t) {
+  tab = t;
+  ['all','pending','arrived'].forEach(x => {
+    document.getElementById('t-'+x).classList.toggle('active', x === t);
+  });
+  render();
+}
+
+function toggle(id) {
+  if (arrived.has(id)) {
+    arrived.delete(id);
+    delete arrivalTimes[id];
+  } else {
+    arrived.add(id);
+    const now = new Date();
+    arrivalTimes[id] = now.toLocaleTimeString([], {hour:'2-digit',minute:'2-digit'});
+  }
+  updateStats();
+  render();
+}
+
+function resetAll() {
+  if (confirm('Reset all check-ins?')) {
+    arrived.clear();
+    Object.keys(arrivalTimes).forEach(k => delete arrivalTimes[k]);
+    updateStats();
+    render();
+  }
+}
+
+function render() {
+  const q = (document.getElementById('search').value || '').toLowerCase().trim();
+  const listEl = document.getElementById('list');
+  let html = '';
+  let anyResult = false;
+  let gNum = 0;
+
+  groups.forEach(group => {
+    const filtered = group.guests.filter(g => {
+      const matchQ = !q || g.n.toLowerCase().includes(q) || (g.tag && g.tag.toLowerCase().includes(q));
+      const isArr = arrived.has(g.id);
+      const matchTab = tab === 'all' || (tab === 'arrived' && isArr) || (tab === 'pending' && !isArr);
+      return matchQ && matchTab;
+    });
+    if (!filtered.length) return;
+    anyResult = true;
+    html += `<div class="group-header">${group.label}</div>`;
+    filtered.forEach(g => {
+      const isArr = arrived.has(g.id);
+      const numStr = /^\d+$/.test(g.id) ? g.id : '';
+      html += `<div class="guest${isArr?' arrived':''}" onclick="toggle('${g.id}')">
+        <div class="num">${numStr || ''}</div>
+        <div class="guest-info">
+          <div class="guest-name">${g.n}${g.unc ? '<span class="badge">Unconfirmed</span>' : ''}</div>
+          <div style="display:flex;gap:8px;align-items:center">
+            ${g.tag ? `<span class="guest-tag">${g.tag}</span>` : ''}
+            ${isArr && arrivalTimes[g.id] ? `<span class="arrived-time">✓ ${arrivalTimes[g.id]}</span>` : ''}
+          </div>
+        </div>
+        <div class="check">
+          <svg width="14" height="11" viewBox="0 0 14 11" fill="none">
+            <path d="M1.5 5.5L5 9L12.5 1.5" stroke="white" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"/>
+          </svg>
+        </div>
+      </div>`;
+    });
+  });
+
+  listEl.innerHTML = anyResult ? html : '<div class="empty">No guests found</div>';
+}
+
+updateStats();
+render();
+</script>
+</body>
+</html>
